@@ -14,7 +14,6 @@ import java.util.Locale;
 import java.util.Set;
 import me.sirsz.cloudewars.CloudeWars;
 import me.sirsz.cloudewars.TeamColors;
-import org.bukkit.ChatColor;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
@@ -22,11 +21,10 @@ import org.bukkit.block.data.type.Bed;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Random team colors: before a round, every team gets a different random color from team-colors, and on New Bedwars
- * 2.8 and newer a display name that follows it ("Lime"; the team's own name stays). The color each team was set up
- * with is kept in the team's extra data ("base-color"): it numbers the teams for team blocks.
+ * Random team colors: before a round, every team gets a different random color from team-colors and a display name that
+ * follows it ("Lime"; the team's own name stays). The color each team was set up with is kept in the team's extra data
+ * ("base-color", a New Bedwars color id): it numbers the teams for team blocks.
  */
-@SuppressWarnings("deprecation") // New Bedwars' team colors are org.bukkit.ChatColor
 public final class TeamColorRandomizer {
 
     private static final String BASE_COLOR = "base-color";
@@ -43,14 +41,9 @@ public final class TeamColorRandomizer {
         this.colorNames = colorNames;
     }
 
-    /** The color the team was set up with, whatever color the randomizer gave it since. */
-    public static ChatColor baseColor(TeamView team) {
-        String saved = team.getExtra(CloudeWars.plugin()).getString(BASE_COLOR, "");
-        try {
-            return saved.isEmpty() ? team.getColor() : ChatColor.valueOf(saved);
-        } catch (IllegalArgumentException e) {
-            return team.getColor();
-        }
+    /** The id of the color the team was set up with, whatever color the randomizer gave it since. */
+    public static String baseColor(TeamView team) {
+        return team.getExtra(CloudeWars.plugin()).getString(BASE_COLOR, team.getColorId());
     }
 
     /** Gives every team of a waiting arena a different random color (saved with the arena, like a setup change). */
@@ -74,15 +67,12 @@ public final class TeamColorRandomizer {
             TeamView team = teams.get(i);
             ExtraData extra = team.getExtra(plugin);
             if (!extra.has(BASE_COLOR)) {
-                extra.set(BASE_COLOR, team.getColor().name());
+                extra.set(BASE_COLOR, team.getColorId());
             }
-            ChatColor color = TeamColors.fromName(colors.get(i));
-            String displayName = displayName(colors.get(i));
+            String color = colors.get(i);
             editor.getTeam(team.getName()).ifPresent(teamEditor -> {
-                teamEditor.setColor(color);
-                if (CloudeWars.newBedwarsApiVersion() >= 1) {
-                    teamEditor.setDisplayName(displayName); // New Bedwars 2.8-beta
-                }
+                teamEditor.setColorId(TeamColors.id(color));
+                teamEditor.setDisplayName(displayName(color));
             });
         }
     }
@@ -105,14 +95,16 @@ public final class TeamColorRandomizer {
             return;
         }
         for (TeamView team : arena.getTeams()) {
-            String colorName = TeamColors.name(team.getColor());
-            Block bed = team.getBed() == null || colorName == null ? null : team.getBed().getBlock();
-            if (bed != null && !(bed.getBlockData() instanceof Bed)) {
+            if (team.getBed() == null) {
+                continue;
+            }
+            Block bed = team.getBed().getBlock();
+            if (!(bed.getBlockData() instanceof Bed)) {
                 bed = bed.getRelative(BlockFace.UP); // New Bedwars also accepts a bed one block above the saved spot
             }
-            BlockData colored = bed == null ? null : TeamBlocks.coloredBed(bed.getBlockData(), colorName);
+            BlockData colored = TeamBlocks.coloredBed(bed.getBlockData(), team.getBedMaterial());
             if (colored != null) {
-                TeamBlocks.setWithOtherHalf(bed, colored, otherHalf -> TeamBlocks.coloredBed(otherHalf, colorName));
+                TeamBlocks.setWithOtherHalf(bed, colored, otherHalf -> TeamBlocks.coloredBed(otherHalf, team.getBedMaterial()));
             }
         }
     }

@@ -6,14 +6,13 @@
 # The colors random team colors pick from
 team-colors: [white, black, red, orange, yellow, lime, blue, purple]
 
-# Random team colors: before every round each team gets a different random color from team-colors, and its bed is
-# painted in it. With New Bedwars 2.8-beta and newer the team's name follows too ("Lime"); before, names stay as the
-# arena was set up. The colors an arena was set up with still number its teams for team blocks (team-numbers).
+# Random team colors: before every round each team gets a different random color from team-colors. Its name follows
+# ("Lime") and its bed is painted in it. The colors an arena was set up with still number its teams for team blocks
+# (team-numbers).
 random-team-colors: true
 
-# The wood type of each team color. The shop's oak planks become the buyer's team planks (red gets mangrove planks):
-# New Bedwars 2.8-beta and newer show them in the shop too, 2.7-beta swaps them right after buying. Teams of other
-# colors get oak.
+# The wood type of each team color: the shop's oak planks become the buyer's team planks (red sees and gets mangrove
+# planks). Teams of other colors get oak.
 team-wood:
   white: pale_oak
   black: dark_oak
@@ -33,7 +32,8 @@ team-numbers: [red, blue, lime, yellow, orange, purple, white, black]
 
 trims:
   # Players pick a trim pattern for each armor piece with /bw trim; the trim material comes from their team color.
-  # Keys are team colors as typed in /bw createTeam. A team whose color is not listed gets no trims.
+  # Keys are team colors as typed in /bw createTeam. A team whose color is not listed gets none of these trims.
+  # Pieces without a picked pattern keep the team's trim from New Bedwars' teams.yml (Trim, empty by default).
   materials:
     white: quartz
     black: netherite

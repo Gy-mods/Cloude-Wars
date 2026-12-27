@@ -1,6 +1,5 @@
 package me.sirsz.cloudewars.teams;
 
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -8,7 +7,6 @@ import java.util.Map;
 import java.util.function.Function;
 import me.sirsz.cloudewars.TeamColors;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -24,7 +22,6 @@ import org.jspecify.annotations.Nullable;
  * Team versions of blocks. White blocks are the placeholders of dye-colored blocks (white wool becomes red wool) and
  * oak blocks the placeholders of wood (oak stairs become mangrove stairs); colors are named as in /bw createTeam.
  */
-@SuppressWarnings("deprecation") // New Bedwars' team colors are org.bukkit.ChatColor
 public final class TeamBlocks {
 
     private static final String DYE_PLACEHOLDER = "WHITE_";
@@ -35,8 +32,8 @@ public final class TeamBlocks {
 
     /** Each color's wood type, by lower-case color name. */
     private final Map<String, String> woods = new HashMap<>();
-    /** The color name of each New Bedwars team color that has a wood type. */
-    private final Map<ChatColor, String> colorNames = new EnumMap<>(ChatColor.class);
+    /** The color name of each New Bedwars color id that has a wood type. */
+    private final Map<String, String> colorNames = new HashMap<>();
 
     public TeamBlocks(JavaPlugin plugin, @Nullable ConfigurationSection woodConfig) {
         if (woodConfig == null) {
@@ -44,14 +41,14 @@ public final class TeamBlocks {
         }
         for (String colorName : woodConfig.getKeys(false)) {
             String wood = woodConfig.getString(colorName, "").toUpperCase(Locale.ROOT);
-            ChatColor color = TeamColors.fromName(colorName);
-            if (color == null || Material.matchMaterial(wood + "_PLANKS") == null) {
+            String colorId = TeamColors.id(colorName);
+            if (colorId == null || Material.matchMaterial(wood + "_PLANKS") == null) {
                 plugin.getLogger().warning("cloudewars.yml team-wood: skipping '" + colorName + ": " + wood
                         + "' (unknown team color or wood type)");
                 continue;
             }
             woods.put(colorName.toLowerCase(Locale.ROOT), wood);
-            colorNames.put(color, colorName.toLowerCase(Locale.ROOT));
+            colorNames.put(colorId, colorName.toLowerCase(Locale.ROOT));
         }
     }
 
@@ -61,8 +58,8 @@ public final class TeamBlocks {
     }
 
     /** Shop blocks: oak planks become the team color's planks; anything else stays as it is. */
-    public Material forTeam(Material material, ChatColor teamColor) {
-        String colorName = colorNames.get(teamColor);
+    public Material forTeam(Material material, String teamColorId) {
+        String colorName = colorNames.get(teamColorId);
         if (material != Material.OAK_PLANKS || colorName == null) {
             return material;
         }
@@ -121,13 +118,12 @@ public final class TeamBlocks {
         }
     }
 
-    /** A bed of this color with the same direction and half as the given bed, or null if there is no such bed. */
-    public static @Nullable BlockData coloredBed(BlockData bed, String colorName) {
-        Material target = find(colorName.toUpperCase(Locale.ROOT) + "_BED");
-        if (!(bed instanceof Bed) || target == null) {
+    /** A bed of this material with the same direction and half as the given bed, or null if that is no bed. */
+    public static @Nullable BlockData coloredBed(BlockData bed, Material bedMaterial) {
+        if (!(bed instanceof Bed)) {
             return null;
         }
-        return Bukkit.createBlockData(target, bed.getAsString().substring(bed.getMaterial().getKey().toString().length()));
+        return Bukkit.createBlockData(bedMaterial, bed.getAsString().substring(bed.getMaterial().getKey().toString().length()));
     }
 
     /** The second block of a bed or door. */

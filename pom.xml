@@ -6,7 +6,7 @@
 
     <groupId>me.sirsz</groupId>
     <artifactId>CloudeWars</artifactId>
-    <version>2.1.0</version>
+    <version>2.2.0</version>
     <packaging>jar</packaging>
 
     <name>CloudeWars</name>
@@ -42,10 +42,7 @@
             <id>papermc-repo</id>
             <url>https://repo.papermc.io/repository/maven-public/</url>
         </repository>
-        <!-- The New Bedwars API (newbedwars-api, GPL-3.0) from JitPack. Built against the 2.8-beta development build
-             (commit aba66b9): Cloude Wars needs New Bedwars 2.7-beta and uses the 2.8-beta additions only when the
-             server runs 2.8-beta or newer (see CloudeWars.newBedwarsApiVersion). Switch to the v2.8-beta tag once it is
-             released. -->
+        <!-- The New Bedwars API (newbedwars-api, GPL-3.0) from JitPack. A build for 3.0.0 works with every later 3.x. -->
         <repository>
             <id>jitpack.io</id>
             <url>https://jitpack.io</url>
@@ -62,7 +59,7 @@
         <dependency>
             <groupId>com.github.l299l.NewBedwars-Free</groupId>
             <artifactId>newbedwars-api</artifactId>
-            <version>aba66b9</version>
+            <version>v3.0.0</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>

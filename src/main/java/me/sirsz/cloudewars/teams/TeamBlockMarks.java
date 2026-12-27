@@ -14,7 +14,6 @@ import me.sirsz.cloudewars.CloudeWars;
 import me.sirsz.cloudewars.TeamColors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.ChatColor;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
@@ -120,13 +119,12 @@ public final class TeamBlockMarks implements Listener {
      * The color team &lt;number&gt; has this round: team 1 is the arena team created with the first color of
      * team-numbers, whatever color the randomizer gave it. Without such a team the number keeps that first color.
      */
-    @SuppressWarnings("deprecation") // New Bedwars' team colors are org.bukkit.ChatColor
     private String colorOfTeamNumber(ArenaView arena, int number) {
         String numberColor = teamColors.get(number - 1);
-        ChatColor baseColor = TeamColors.fromName(numberColor);
+        String baseColor = TeamColors.id(numberColor);
         for (TeamView team : arena.getTeams()) {
-            if (TeamColorRandomizer.baseColor(team) == baseColor) {
-                String roundColor = TeamColors.name(team.getColor());
+            if (TeamColorRandomizer.baseColor(team).equals(baseColor)) {
+                String roundColor = TeamColors.name(team.getColorId());
                 return roundColor != null ? roundColor : numberColor;
             }
         }

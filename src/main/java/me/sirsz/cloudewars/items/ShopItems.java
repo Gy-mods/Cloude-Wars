@@ -19,9 +19,9 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Cloude Wars' shop items: adds the snow golem egg to New Bedwars' items.yml (New Bedwars 2.7-beta and newer), and
- * puts it and the Wood item into the shop GUIs once (the egg after the silverfish, the wood after the wool). What a
- * server owner changes later stays: a GUI that already got an item is remembered in shop.yml and never touched again.
+ * Cloude Wars' shop items: adds the snow golem egg to New Bedwars' items.yml, and puts it and the Wood item into the
+ * shop GUIs once (the egg after the silverfish, the wood after the wool). What a server owner changes later stays: a
+ * GUI that already got an item is remembered in shop.yml and never touched again.
  */
 public final class ShopItems {
 
@@ -105,9 +105,9 @@ public final class ShopItems {
             }
             return;
         }
-        // The 13-value ShopGui exists in 2.7-beta and 2.8-beta; null price overrides keep the GUI's own
-        ShopGui changed = new ShopGui(gui.id(), gui.title(), gui.size(), gui.headerSize(), gui.footerSize(), false, gui.fill(),
-                gui.empty(), gui.slots(), categories, gui.problems(), gui.usedBy(), null);
+        // null price overrides keep the GUI's own
+        ShopGui changed = new ShopGui(gui.id(), gui.title(), gui.size(), gui.headerSize(), gui.footerSize(), gui.fill(),
+                gui.empty(), gui.slots(), categories, gui.problems(), gui.usedBy(), null, null);
         shop.saveGui(changed).thenAccept(result -> {
             if (!result.isSuccess()) {
                 plugin.getLogger().warning("Could not put Cloude Wars' items into shop GUI " + gui.id() + ": " + result.code()

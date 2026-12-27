@@ -3,7 +3,6 @@ package me.sirsz.cloudewars.cosmetics;
 import com.l299l.newbedwars.api.events.ArmorEquipEvent;
 import com.l299l.newbedwars.api.view.ArenaState;
 import com.l299l.newbedwars.api.view.ArenaView;
-import com.l299l.newbedwars.api.view.GamePlayerView;
 import com.l299l.newbedwars.api.view.TeamView;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
@@ -18,7 +17,6 @@ import java.util.UUID;
 import java.util.stream.StreamSupport;
 import me.sirsz.cloudewars.CloudeWars;
 import me.sirsz.cloudewars.TeamColors;
-import org.bukkit.ChatColor;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.configuration.ConfigurationSection;
@@ -36,10 +34,10 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Armor trim cosmetics: every player picks a trim pattern per armor piece (/bw trim), and the trim material comes
- * from their team's color. Every armor New Bedwars hands out gets them (start, respawns, upgrades). The choices are
- * saved in trims.yml in the data folder.
+ * from their team's color. Every armor New Bedwars hands out gets them (start, respawns, upgrades). Pieces without a
+ * choice keep the trim New Bedwars gives the whole team (Trim in its teams.yml, none by default). The choices are saved
+ * in trims.yml in the data folder.
  */
-@SuppressWarnings("deprecation") // New Bedwars' team colors are org.bukkit.ChatColor
 public final class ArmorTrims implements Listener {
 
     private static final String SAVE_FILE = "trims.yml";
@@ -47,7 +45,8 @@ public final class ArmorTrims implements Listener {
     private final JavaPlugin plugin;
     private final File saveFile;
     private final Registry<TrimPattern> patterns = RegistryAccess.registryAccess().getRegistry(RegistryKey.TRIM_PATTERN);
-    private final Map<ChatColor, TrimMaterial> materials = new EnumMap<>(ChatColor.class);
+    /** The trim material of each New Bedwars color id. */
+    private final Map<String, TrimMaterial> materials = new HashMap<>();
     private final Map<UUID, Map<ArmorPiece, TrimPattern>> choices = new HashMap<>();
 
     public ArmorTrims(JavaPlugin plugin, @Nullable ConfigurationSection materialsConfig) {
@@ -81,10 +80,11 @@ public final class ArmorTrims implements Listener {
 
     /**
      * Puts the player's trims on armor in Bukkit's order (boots first), in the team color's material. Pieces without
-     * a chosen pattern, or a team color without a material, get no trim.
+     * a chosen pattern, or a team color without a material, get the team's own trim from New Bedwars (usually none).
      */
-    public ItemStack[] decorate(Player player, @Nullable ChatColor teamColor, ItemStack[] armor) {
-        TrimMaterial material = teamColor == null ? null : materials.get(teamColor);
+    private ItemStack[] decorate(Player player, TeamView team, ItemStack[] armor) {
+        TrimMaterial material = materials.get(team.getColorId());
+        ArmorTrim teamTrim = team.getArmorTrim().orElse(null);
         Map<ArmorPiece, TrimPattern> chosen = choices.getOrDefault(player.getUniqueId(), Map.of());
         ArmorPiece[] pieces = ArmorPiece.values();
         for (int i = 0; i < Math.min(armor.length, pieces.length); i++) {
@@ -93,7 +93,7 @@ public final class ArmorTrims implements Listener {
                 continue;
             }
             TrimPattern pattern = chosen.get(pieces[i]);
-            meta.setTrim(material != null && pattern != null ? new ArmorTrim(material, pattern) : null);
+            meta.setTrim(material != null && pattern != null ? new ArmorTrim(material, pattern) : teamTrim);
             item.setItemMeta(meta);
         }
         return armor;
@@ -102,21 +102,17 @@ public final class ArmorTrims implements Listener {
     /** New Bedwars is about to put armor on a player: add their trims. */
     @EventHandler
     public void onArmorEquip(ArmorEquipEvent event) {
-        TeamView team = team(event.getArena(), event.getPlayer());
-        event.setArmor(decorate(event.getPlayer(), team == null ? null : team.getColor(), event.getArmor()));
+        event.getArena().getTeam(event.getPlayer())
+                .ifPresent(team -> event.setArmor(decorate(event.getPlayer(), team, event.getArmor())));
     }
 
     /** Updates the armor the player wears right now, if they are playing a game. */
     public void refresh(Player player) {
         ArenaView arena = CloudeWars.api().getArena(player).orElse(null);
-        TeamView team = arena == null || arena.getState() != ArenaState.PLAYING ? null : team(arena, player);
-        if (team != null) {
-            player.getInventory().setArmorContents(decorate(player, team.getColor(), player.getInventory().getArmorContents()));
+        if (arena != null && arena.getState() == ArenaState.PLAYING) {
+            arena.getTeam(player).ifPresent(team -> player.getInventory()
+                    .setArmorContents(decorate(player, team, player.getInventory().getArmorContents())));
         }
-    }
-
-    private static @Nullable TeamView team(ArenaView arena, Player player) {
-        return arena.getGamePlayer(player.getUniqueId()).flatMap(GamePlayerView::getTeam).orElse(null);
     }
 
     private void loadMaterials(@Nullable ConfigurationSection config) {
@@ -128,13 +124,13 @@ public final class ArmorTrims implements Listener {
             String materialName = config.getString(colorName, "");
             NamespacedKey key = NamespacedKey.fromString(materialName.toLowerCase(Locale.ROOT));
             TrimMaterial material = key == null ? null : registry.get(key);
-            ChatColor color = TeamColors.fromName(colorName);
-            if (color == null || material == null) {
+            String colorId = TeamColors.id(colorName);
+            if (colorId == null || material == null) {
                 plugin.getLogger().warning("cloudewars.yml trims.materials: skipping '" + colorName + ": " + materialName
                         + "' (unknown team color or trim material)");
                 continue;
             }
-            materials.put(color, material);
+            materials.put(colorId, material);
         }
     }
 

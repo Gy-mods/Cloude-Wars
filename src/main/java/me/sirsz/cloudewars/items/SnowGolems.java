@@ -2,12 +2,11 @@ package me.sirsz.cloudewars.items;
 
 import com.l299l.newbedwars.api.view.ArenaState;
 import com.l299l.newbedwars.api.view.ArenaView;
-import com.l299l.newbedwars.api.view.GamePlayerView;
 import com.l299l.newbedwars.api.view.TeamView;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import me.sirsz.cloudewars.CloudeWars;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.HeightMap;
@@ -71,13 +70,13 @@ public final class SnowGolems implements Listener {
 
     /** Spawns the player's snow golem at their feet; false if they are in no team. */
     public boolean spawn(Player owner, ArenaView arena) {
-        TeamView team = team(arena, owner);
+        TeamView team = arena.getTeam(owner).orElse(null);
         if (team == null) {
             return false;
         }
         Snowman golem = owner.getWorld().spawn(owner.getLocation(), Snowman.class, spawned -> {
-            spawned.customName(LegacyComponentSerializer.legacySection()
-                    .deserialize(team.getColor() + displayName(team) + " Snow Golem"));
+            spawned.customName(Component.empty().append(team.getDisplayNameComponent())
+                    .append(Component.text(" Snow Golem", team.getTextColor())));
             spawned.setCustomNameVisible(true);
             spawned.setRemoveWhenFarAway(false);
             spawned.getPersistentDataContainer().set(ownerKey, PersistentDataType.STRING, owner.getUniqueId().toString());
@@ -155,7 +154,7 @@ public final class SnowGolems implements Listener {
         private void bringBack() {
             Player owner = Bukkit.getPlayer(ownerId);
             TeamView team = arena.getTeam(teamName).orElse(null);
-            boolean ownerPlaying = owner != null && team(arena, owner) != null && owner.getGameMode() == GameMode.SURVIVAL
+            boolean ownerPlaying = owner != null && arena.getTeam(owner).isPresent() && owner.getGameMode() == GameMode.SURVIVAL
                     && owner.getWorld().equals(golem.getWorld());
             Location to = ownerPlaying ? owner.getLocation() : team == null ? null : team.getSpawn();
             if (to == null) {
@@ -298,17 +297,8 @@ public final class SnowGolems implements Listener {
         if (arena == null || arena.getTeam(key.substring(colon + 1)).isEmpty()) {
             return true;
         }
-        TeamView playerTeam = team(arena, player);
-        return playerTeam != null && playerTeam.getName().equals(key.substring(colon + 1));
-    }
-
-    /** The team name players see: New Bedwars 2.8 has display names (random team colors set them). */
-    private static String displayName(TeamView team) {
-        return CloudeWars.newBedwarsApiVersion() >= 1 ? team.getDisplayName() : team.getName();
-    }
-
-    private static @Nullable TeamView team(ArenaView arena, Player player) {
-        return arena.getGamePlayer(player.getUniqueId()).flatMap(GamePlayerView::getTeam).orElse(null);
+        String teamName = key.substring(colon + 1);
+        return arena.getTeam(player).map(team -> team.getName().equals(teamName)).orElse(false);
     }
 
     private static @Nullable Player attacker(Entity damager) {

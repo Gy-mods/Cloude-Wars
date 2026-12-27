@@ -1,17 +1,21 @@
 """In-game test of every /bw setBuildSymmetry kind + /bw syncSymmetry, one fresh test arena each (delete them after).
-Drives the client "Claude" (an op on the server) over MCP Control's HTTP API (see tools/mc_clients.py).
+Drives the player "Claude" (an op on the server): a real client over MCP Control's HTTP API (tools/mc_clients.py), or
+the scripted player of tools/bot.py (1.21.11 only, but fast and light).
 
 Usage: python tools/symmetry_test.py <client port> <server address> <rcon script> <plugin data dir> [flags] [modes...]
+  bot:       the port is the control port of tools/bot.py, and the player is already on the server
   proxy:     the address is the Velocity proxy (go to server bedwars1 first)
   noconnect: the client is already on the server
   old:       Minecraft before 26.3 (no wool/concrete slabs and stairs: other team blocks are used)
   modes:     quarter, mirror, mirrorx, central (default: all)
-Example: python tools/symmetry_test.py 25581 localhost:25575 tools/rcon.py servers/bedwars1/plugins/CloudeWars noconnect old
+Example: python tools/symmetry_test.py 25573 - tools/rcon.py servers/bedwars1/plugins/CloudeWars bot old
 """
 import json
 import pathlib
+import socket
 import subprocess
 import sys
+import time
 import urllib.request
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -31,7 +35,33 @@ TURN = {"north": "east", "east": "south", "south": "west", "west": "north"}
 failures = []
 
 
+def bot(action, text=""):
+    with socket.create_connection(("127.0.0.1", PORT), timeout=30) as connection:
+        with connection.makefile("rw", encoding="utf-8") as stream:
+            stream.write(json.dumps({"action": action, "text": text}) + "\n")
+            stream.flush()
+            return json.loads(stream.readline())
+
+
+def mc_with_bot(tool, **args):
+    """The client tools this test uses, done by the scripted player and RCON."""
+    if tool == "wait":
+        time.sleep(args["seconds"])
+    elif tool == "run_command":
+        bot("cmd", args["command"])
+    elif tool == "click_slot":
+        bot("click", str(args["slot"]))
+    elif tool == "give_item":
+        rcon(f"item replace entity Claude hotbar.{args['slot']} with {args['item']}")
+    elif tool == "select_hotbar_slot":
+        bot("slot", str(args["slot"]))
+    elif tool == "place_block":
+        bot("place", f"{args['x']} {args['y']} {args['z']}")
+
+
 def mc(tool, **args):
+    if "bot" in FLAGS:
+        return mc_with_bot(tool, **args)
     request = urllib.request.Request(f"http://127.0.0.1:{PORT}/api/call/{tool}", data=json.dumps(args).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(request, timeout=600) as response:
@@ -45,10 +75,18 @@ def rcon(*commands):
 
 
 def chat(count):
+    if "bot" in FLAGS:
+        return [line.split(" ", 1)[1].removeprefix("(above the hotbar) ") for line in bot("log")[-count:]]
     return [m.get("text", "") for m in json.loads(mc("get_chat", count=count)).get("messages", [])]
 
 
-def block(x, y, z):
+def block(x, y, z, expect):
+    """The block's state; with the scripted player (it sees no blocks) only whether it is the expected one."""
+    if "bot" in FLAGS:
+        name, _, state = expect[0].partition("[")
+        wanted = f"{name}[{','.join([state] * bool(state) + expect[1:])}]"
+        passed = "passed" in rcon(f"execute in minecraft:{ARENAS[MODE]} if block {x} {y} {z} {wanted}").lower()
+        return wanted if passed else f"not {wanted.upper()}"
     return json.loads(mc("get_block", x=x, y=y, z=z)).get("block", "")
 
 
@@ -74,7 +112,7 @@ RULES = {"quarter": [turn_rule(1), turn_rule(2), turn_rule(3)], "mirror": [MIRRO
 
 
 def check(name, pos, expect):
-    state = block(*pos)
+    state = block(*pos, expect)
     ok = all(part in state for part in expect)
     print(f"    {'ok  ' if ok else 'FAIL'} {name} at {pos}: {state}")
     if not ok:
@@ -90,7 +128,7 @@ def leave_setup():
     mc("wait", seconds=2)
 
 
-if "noconnect" not in FLAGS:
+if "noconnect" not in FLAGS and "bot" not in FLAGS:
     mc("connect_to_server", address=ADDRESS)
     mc("wait", seconds=4)
     if "proxy" in FLAGS:
